@@ -1,0 +1,14 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+.env
+
+# 模型权重（本地自备，不进 Git）
+model/*.gguf
+*.gguf
+
+# IDE
+.DS_Store
+.idea/
+.vscode/

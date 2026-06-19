@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>调整建议 - Outfit Ally</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #FAF9F6 0%, #F5F5F5 100%);
+            min-height: 100vh;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 1.25rem;
+        }
+        .message-user {
+            background: linear-gradient(135deg, #2D5A27, #4A7C59);
+            color: white;
+            border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
+        }
+        .message-ai {
+            background: rgba(236, 253, 245, 0.9);
+            color: #1E3A8A;
+            border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
+        }
+        .chip {
+            padding: 0.35rem 0.9rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            border: 1px solid rgba(45, 90, 39, 0.25);
+            color: #2D5A27;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .chip:hover { background: rgba(45, 90, 39, 0.12); }
+    </style>
+</head>
+<body class="pb-32">
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-sm border-b border-gray-200">
+        <div class="flex items-center justify-between px-6 py-4">
+            <button id="back-btn" class="flex items-center space-x-2 text-gray-600 hover:text-gray-800">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <span class="text-sm">返回</span>
+            </button>
+            <h1 class="text-xl font-semibold text-gray-800">调整建议</h1>
+            <span id="api-base" class="text-xs text-gray-400"></span>
+        </div>
+    </header>
+
+    <main class="px-6 pt-6 space-y-6">
+        <section id="preview-card" class="card p-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">当前搭配</h2>
+            <div class="space-y-3 text-sm text-gray-700">
+                <div id="preview-title" class="text-base font-semibold"></div>
+                <div>
+                    <h3 class="text-xs font-semibold text-gray-500 mb-1">单品列表</h3>
+                    <ul id="preview-items" class="list-disc list-inside space-y-1"></ul>
+                </div>
+                <div>
+                    <h3 class="text-xs font-semibold text-gray-500 mb-1">当前配色</h3>
+                    <div id="preview-colors" class="flex flex-wrap gap-2"></div>
+                    <p id="preview-color-note" class="text-xs text-gray-500 mt-1"></p>
+                </div>
+                <div id="preview-tags" class="flex flex-wrap gap-2 text-xs text-gray-500"></div>
+                <p id="preview-notes" class="text-xs text-gray-500"></p>
+            </div>
+        </section>
+
+        <section class="card p-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">快速调整</h2>
+            <div id="quick-actions" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm"></div>
+        </section>
+
+        <section id="chat-card" class="card p-6 min-h-[320px] flex flex-col">
+            <div id="chat-messages" class="flex-1 space-y-4 overflow-y-auto pr-2"></div>
+            <div id="typing-indicator" class="hidden flex items-center space-x-2 mt-4 text-sm text-gray-500">
+                <div class="w-6 h-6 bg-green-500/80 text-white rounded-full flex items-center justify-center text-xs">AI</div>
+                <div class="flex space-x-1">
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            </div>
+        </div>
+    </section>
+    </main>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-gray-200 px-6 py-4">
+        <div class="flex items-center space-x-3">
+            <input id="message-input" type="text" placeholder="告诉我你的需求，例如：想要更保暖 / 换成蓝色调" class="flex-1 bg-white border border-gray-200 rounded-full px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" maxlength="220">
+            <button id="send-btn" class="w-10 h-10 bg-green-600 text-white rounded-full flex items-center justify-center hover:bg-green-700">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </button>
+        </div>
+    </footer>
+
+    <script>
+        const SESSION_KEY = 'outfitSession';
+        const CURRENT_OUTFIT_KEY = 'currentOutfit';
+        const HISTORY_KEY = 'outfitChatHistory';
+
+        let session = null;
+        let current = null;
+        let apiBase = 'http://localhost:8000';
+        let chatHistory = [];
+        let sending = false;
+
+        const quickTemplates = [
+            { icon: '🧥', text: '我怕冷，想更保暖' },
+            { icon: '🌬️', text: '我怕热，想更清凉' },
+            { icon: '👔', text: '想更正式一些' },
+            { icon: '👟', text: '想要更适合走路的鞋子' },
+            { icon: '🎨', text: '换成更明亮的配色' },
+            { icon: '👜', text: '加入一个实用的包包' },
+            { icon: '💍', text: '增加配饰点缀' },
+            { icon: '🧳', text: '需要应对差旅行程' }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!loadSession()) {
+                window.location.href = 'index.html';
+                return;
+            }
+            renderPreview();
+            renderQuickActions();
+            renderHistory();
+            bindEvents();
+            initializeAnimations();
+        });
+
+        function loadSession() {
+            try {
+                const rawSession = localStorage.getItem(SESSION_KEY);
+                const rawCurrent = localStorage.getItem(CURRENT_OUTFIT_KEY);
+                if (!rawSession || !rawCurrent) return false;
+                session = JSON.parse(rawSession);
+                current = JSON.parse(rawCurrent);
+                apiBase = current.session?.api_base || session.api_base || localStorage.getItem('outfitApiBase') || apiBase;
+                document.getElementById('api-base').textContent = apiBase;
+                const historyRaw = localStorage.getItem(HISTORY_KEY);
+                chatHistory = historyRaw ? JSON.parse(historyRaw) : [];
+                return true;
+            } catch (error) {
+                console.error('加载会话数据失败', error);
+                return false;
+            }
+        }
+
+        function bindEvents() {
+            document.getElementById('back-btn').addEventListener('click', () => history.back());
+            document.getElementById('send-btn').addEventListener('click', sendMessage);
+            document.getElementById('message-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendMessage();
+            });
+        }
+
+        function renderPreview() {
+            document.getElementById('preview-title').textContent = current.outfit.title || '未命名搭配';
+            const list = document.getElementById('preview-items');
+            list.innerHTML = '';
+            (current.outfit.items || []).forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = item;
+                list.appendChild(li);
+            });
+
+            const colors = current.outfit.colors || current.outfit.color_palette || current.candidate?.color_palette || [];
+            const variants = current.outfit.color_variants || current.candidate?.color_variants || [];
+            const colorContainer = document.getElementById('preview-colors');
+            colorContainer.innerHTML = '';
+            colors.forEach(color => {
+                const span = document.createElement('span');
+                span.className = 'chip';
+                span.style.borderColor = '#E5E7EB';
+                span.style.background = '#F9FAFB';
+                span.textContent = color;
+                colorContainer.appendChild(span);
+            });
+            const colorNote = document.getElementById('preview-color-note');
+            colorNote.textContent = variants?.length ? `可选色板：${variants.map(v => v.name).join(' / ')}` : '如需调整配色，可直接告诉我。';
+
+            const tags = document.getElementById('preview-tags');
+            tags.innerHTML = '';
+            const tagList = current.outfit.style_tags || current.candidate?.style_tags || [];
+            tagList.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = 'chip';
+                span.textContent = tag;
+                tags.appendChild(span);
+            });
+            document.getElementById('preview-notes').textContent = current.candidate?.notes || '';
+        }
+
+        function renderQuickActions() {
+            const container = document.getElementById('quick-actions');
+            quickTemplates.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'chip bg-white hover:bg-green-50 text-gray-700 border-gray-200 flex items-center justify-center gap-1';
+                btn.innerHTML = `<span>${item.icon}</span><span>${item.text}</span>`;
+                btn.addEventListener('click', () => {
+                    addMessage('user', item.text);
+                    sendAdjustment(item.text);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = '';
+            if (!chatHistory.length) {
+                addMessage('ai', '你好！我已了解这套搭配，如果你想调整颜色、材质或单品，可以直接告诉我需求。');
+                return;
+            }
+            chatHistory.forEach(entry => addMessage(entry.role, entry.content, false));
+        }
+
+        function addMessage(role, content, pushHistory = true) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = role === 'user' ? 'message-user px-4 py-3 max-w-[82%] ml-auto shadow-sm' : 'message-ai px-4 py-3 max-w-[85%] mr-auto shadow-sm';
+            wrapper.innerHTML = role === 'ai' ? `<pre class="whitespace-pre-wrap leading-relaxed">${content}</pre>` : `<p class="leading-relaxed">${content}</p>`;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            if (pushHistory) {
+                chatHistory.push({ role, content, timestamp: Date.now() });
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory));
+            }
+        }
+
+        function sendMessage() {
+            if (sending) return;
+            const input = document.getElementById('message-input');
+            const message = input.value.trim();
+            if (!message) return;
+            input.value = '';
+            addMessage('user', message);
+            sendAdjustment(message);
+        }
+
+        async function sendAdjustment(message) {
+            if (sending) return;
+            sending = true;
+            toggleTyping(true);
+            try {
+                const payload = {
+                    scene: session.scene,
+                    selected_outfit: current.outfit,
+                    candidate: current.candidate,
+                    adjustment: message,
+                    weather: session.weather,
+                    user_profile: session.user_profile,
+                };
+                const res = await fetch(`${apiBase}/api/outfit/adjust`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || '调整失败');
+                const response = formatAdjustResponse(data.data);
+                addMessage('ai', response);
+            } catch (error) {
+                console.error(error);
+                addMessage('ai', `抱歉，处理请求时出现问题：${error.message || '未知错误'}。
+可检查后端服务是否运行正常，稍后再试。`);
+            } finally {
+                toggleTyping(false);
+                sending = false;
+            }
+        }
+
+        function toggleTyping(show) {
+            const indicator = document.getElementById('typing-indicator');
+            indicator.classList.toggle('hidden', !show);
+            indicator.classList.toggle('flex', show);
+        }
+
+        function formatAdjustResponse(data) {
+            if (!data) return '已收到请求，但模型未返回可读内容。';
+            if (data.raw) return data.raw;
+            const outfit = data.outfit || {};
+            const changes = Array.isArray(data.changes) ? data.changes.join('\n· ') : data.changes;
+            const suggestions = Array.isArray(data.suggestions) ? data.suggestions.join('\n· ') : data.suggestions;
+            let text = '';
+            if (outfit.title) text += `【新的搭配方案】${outfit.title}\n`;
+            if (outfit.items) text += `单品调整：${outfit.items.join(', ')}\n`;
+            if (outfit.colors) text += `配色建议：${outfit.colors.join(' / ')}\n`;
+            if (changes) text += `变化说明：\n· ${changes}\n`;
+            if (suggestions) text += `额外建议：\n· ${suggestions}\n`;
+            return text || '已根据你的需求做出调整，如需进一步修改请继续告诉我。';
+        }
+
+        function initializeAnimations() {
+            anime.timeline()
+                .add({ targets: '#preview-card', translateY: [24, 0], opacity: [0, 1], duration: 450, easing: 'easeOutQuad' })
+                .add({ targets: '#chat-card', translateY: [24, 0], opacity: [0, 1], duration: 420, easing: 'easeOutQuad' }, '-=260')
+                .add({ targets: '#quick-actions button', translateY: [16, 0], opacity: [0, 1], duration: 320, delay: anime.stagger(80), easing: 'easeOutQuad' }, '-=300');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>穿搭建议 - Outfit Ally</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #FAF9F6 0%, #F5F5F5 100%);
+            min-height: 100vh;
+        }
+        .hero-title {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            background: linear-gradient(135deg, #2D5A27, #FF6B6B);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 1.25rem;
+            transition: all 0.25s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+        }
+        .chip {
+            border-radius: 9999px;
+            padding: 0.35rem 0.9rem;
+            font-size: 0.7rem;
+            border: 1px solid rgba(45, 90, 39, 0.25);
+            color: #2D5A27;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .chip.active {
+            background: rgba(45, 90, 39, 0.12);
+            border-color: #2D5A27;
+            font-weight: 600;
+        }
+        .color-dot { width: 18px; height: 18px; border-radius: 9999px; border: 1px solid rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body class="pb-24">
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-sm border-b border-gray-200">
+        <div class="flex items-center justify-between px-6 py-4">
+            <button id="back-btn" class="flex items-center space-x-2 text-gray-600 hover:text-gray-800">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <span class="text-sm">返回</span>
+            </button>
+            <h1 class="hero-title text-xl font-bold">穿搭建议</h1>
+            <button id="regenerate-btn" class="text-gray-600 hover:text-green-600 flex items-center space-x-1 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span>重新生成</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="px-6 pt-6 space-y-6">
+        <section id="overview-card" class="card p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="space-y-2">
+                    <div class="flex items-center space-x-3 text-gray-600 text-sm">
+                        <span id="scene-icon" class="text-2xl">💼</span>
+                        <span id="scene-title" class="text-lg font-semibold text-gray-800">场景</span>
+                    </div>
+                    <p id="scene-desc" class="text-sm text-gray-600"></p>
+            </div>
+                <div class="text-sm text-gray-600 space-y-1">
+                    <div id="location-info">📍 --</div>
+                    <div id="weather-info">🌡️ --</div>
+                    <div id="user-info">👤 --</div>
+        </div>
+            </div>
+            <p id="summary-text" class="text-sm text-gray-700 leading-relaxed mt-4"></p>
+    </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">模型精选搭配</h2>
+            <div id="outfit-container" class="space-y-5"></div>
+    </section>
+    </main>
+
+    <div id="loading-overlay" class="hidden fixed inset-0 bg-black/45 backdrop-blur-sm z-50 items-center justify-center">
+        <div class="bg-white rounded-2xl p-8 text-center">
+            <div class="animate-spin w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+            <p class="text-gray-600" id="loading-text">正在刷新建议...</p>
+        </div>
+    </div>
+
+    <script>
+        const SESSION_KEY = 'outfitSession';
+        const CURRENT_OUTFIT_KEY = 'currentOutfit';
+
+        const sceneMeta = {
+            commute: { icon: '💼', title: '通勤', desc: '强调专业感与舒适度的日常搭配' },
+            meeting: { icon: '🤝', title: '会议', desc: '正式场合需要的权威与分寸' },
+            date: { icon: '💕', title: '约会', desc: '营造轻松愉悦的双人氛围' },
+            travel: { icon: '✈️', title: '旅行', desc: '轻盈易打理的出行衣橱' },
+            party: { icon: '🎉', title: '聚会', desc: '舞台感与焦点感兼具的造型' },
+            fitness: { icon: '🏃‍♀️', title: '运动', desc: '功能性与活力兼具的训练装备' },
+        };
+
+        let session = null;
+        let apiBase = 'http://localhost:8000';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const raw = localStorage.getItem(SESSION_KEY);
+            if (!raw) {
+                window.location.href = 'index.html';
+                return;
+            }
+            try {
+                session = JSON.parse(raw);
+            } catch (e) {
+                console.error('无法解析 session', e);
+                window.location.href = 'index.html';
+                return;
+            }
+            apiBase = session.api_base || localStorage.getItem('outfitApiBase') || apiBase;
+            renderOverview();
+            renderOutfits();
+            bindEvents();
+            initializeAnimations();
+        });
+
+        function bindEvents() {
+            document.getElementById('back-btn').addEventListener('click', () => history.back());
+            document.getElementById('regenerate-btn').addEventListener('click', handleRegenerate);
+        }
+
+        function renderOverview() {
+            const meta = sceneMeta[session.scene] || { icon: '🧥', title: session.scene, desc: '' };
+            document.getElementById('scene-icon').textContent = meta.icon;
+            document.getElementById('scene-title').textContent = `${meta.title}场景`; 
+            document.getElementById('scene-desc').textContent = meta.desc || '';
+
+            const city = session.location?.name || '未知位置';
+            const country = session.location?.country ? ` · ${session.location.country}` : '';
+            document.getElementById('location-info').textContent = `📍 ${city}${country}`;
+
+            const temp = session.weather?.temperature != null ? `${Math.round(session.weather.temperature)}°C` : '--';
+            const desc = session.weather?.description || '天气未知';
+            document.getElementById('weather-info').textContent = `🌡️ ${temp} · ${desc}`;
+
+            const gender = session.user_profile?.gender || '未指定';
+            const prefs = (session.user_profile?.preferences || []).join('、') || '无特别偏好';
+            document.getElementById('user-info').textContent = `👤 性别偏好：${gender} · 风格：${prefs}`;
+
+            const summary = (session.generated && (session.generated.summary || session.generated.overview)) || '模型根据你的需求生成了多套搭配可供选择。';
+            document.getElementById('summary-text').textContent = summary;
+        }
+
+        function renderOutfits() {
+            const container = document.getElementById('outfit-container');
+            container.innerHTML = '';
+            const outfits = session.generated?.outfits || [];
+            if (!outfits.length) {
+                container.innerHTML = '<p class="text-sm text-gray-500">未获取到模型输出，请尝试重新生成。</p>';
+                return;
+            }
+
+            outfits.forEach((outfit, index) => {
+                const candidate = findCandidate(outfit.id) || {};
+                const colors = outfit.colors || outfit.color_palette || candidate.color_palette || [];
+                const variants = outfit.color_variants || candidate.color_variants || [];
+                const styleTags = outfit.style_tags || candidate.style_tags || [];
+                const reason = outfit.reasons || outfit.reason || candidate.notes || '';
+                const selfCheck = outfit.self_check || candidate.self_check;
+                const tempAdvice = outfit.temperature_advice || candidate.temperature_guidance;
+
+                const card = document.createElement('div');
+                card.className = 'card p-6 space-y-4 shadow-sm';
+                card.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <h3 class="text-lg font-semibold text-gray-800">${outfit.title || `搭配 ${index + 1}`}</h3>
+                        <div class="flex flex-wrap gap-2 text-xs text-gray-500">
+                            ${styleTags.map(tag => `<span class="chip">${tag}</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="text-sm font-semibold text-gray-700 mb-2">搭配单品</h4>
+                            <ul class="space-y-1 text-sm text-gray-700" id="items-${index}"></ul>
+                        </div>
+                    <div>
+                            <h4 class="text-sm font-semibold text-gray-700 mb-2">色彩方案</h4>
+                            <div class="flex flex-wrap gap-2 mb-2" id="color-chips-${index}"></div>
+                            <div class="flex items-center gap-2" id="color-dots-${index}"></div>
+                            <p class="text-xs text-gray-500 mt-2" id="color-note-${index}"></p>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4 text-sm text-gray-600 leading-relaxed" id="reason-${index}"></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                        <div class="bg-blue-50 text-blue-700 rounded-xl p-4" id="selfcheck-${index}"></div>
+                        <div class="bg-amber-50 text-amber-700 rounded-xl p-4" id="temp-${index}"></div>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <button class="px-4 py-2 rounded-xl bg-green-600 text-white text-sm hover:bg-green-700" data-action="adjust" data-index="${index}">我要调整</button>
+                        <button class="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm hover:bg-gray-200" data-action="save" data-index="${index}">收藏此搭配</button>
+                </div>
+            `;
+            
+                container.appendChild(card);
+
+                const itemList = card.querySelector(`#items-${index}`);
+                (outfit.items || []).forEach(item => {
+                    const li = document.createElement('li');
+                    li.textContent = `· ${item}`;
+                    itemList.appendChild(li);
+                });
+
+                renderColors(index, colors, variants);
+                document.getElementById(`reason-${index}`).textContent = reason || '模型未提供具体理由。';
+                document.getElementById(`selfcheck-${index}`).textContent = selfCheck || '出门前确认整体比例及衣物整洁。';
+                document.getElementById(`temp-${index}`).textContent = tempAdvice || buildTempAdvice(session.weather?.temperature);
+
+                card.querySelectorAll('button[data-action]').forEach(btn => {
+                    const action = btn.dataset.action;
+                    btn.addEventListener('click', () => handleCardAction(action, outfit, candidate, index));
+                });
+            });
+        }
+
+        function findCandidate(id) {
+            if (!session.candidates) return null;
+            return session.candidates.find(c => c.id === id) || null;
+        }
+
+        function renderColors(index, colors, variants) {
+            const chipContainer = document.getElementById(`color-chips-${index}`);
+            const dotContainer = document.getElementById(`color-dots-${index}`);
+            const note = document.getElementById(`color-note-${index}`);
+            chipContainer.innerHTML = '';
+            dotContainer.innerHTML = '';
+
+            const palette = Array.isArray(colors) && colors.length ? colors : ['黑', '白', '灰'];
+            palette.forEach(color => {
+                const dot = document.createElement('div');
+                dot.className = 'color-dot';
+                dot.style.background = cssColor(color);
+                dot.title = color;
+                dotContainer.appendChild(dot);
+            });
+
+            if (variants && variants.length) {
+                variants.slice(0, 4).forEach((variant, idx) => {
+                    const chip = document.createElement('span');
+                    chip.className = `chip ${idx === 0 ? 'active' : ''}`;
+                    chip.textContent = variant.name || variant.title || `方案 ${idx + 1}`;
+                    chip.addEventListener('click', () => {
+                        chipContainer.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+                        chip.classList.add('active');
+                        dotContainer.innerHTML = '';
+                        (variant.colors || []).forEach(color => {
+                            const dot = document.createElement('div');
+                            dot.className = 'color-dot';
+                            dot.style.background = cssColor(color);
+                            dot.title = color;
+                            dotContainer.appendChild(dot);
+                        });
+                        note.textContent = variant.accent ? `点缀建议：${variant.accent}` : '';
+                    });
+                    if (idx === 0 && variant.accent) note.textContent = `点缀建议：${variant.accent}`;
+                    chipContainer.appendChild(chip);
+                });
+            } else {
+                note.textContent = '可保持当前配色，也可在聊天中请求替换。';
+            }
+        }
+
+        function cssColor(name) {
+            const map = {
+                '黑': '#111827', '白': '#F9FAFB', '灰': '#9CA3AF', '雾霾蓝': '#7C9CBF',
+                '象牙白': '#F8F4E8', '驼色': '#C9A17E', '棕咖': '#5A3E36', '燕麦米': '#D8C9B6',
+                '酒红': '#781D42', '薄荷绿': '#A8E6CF', '柠檬黄': '#F9E56D', '海军蓝': '#1E3A8A'
+            };
+            return map[name] || name;
+        }
+
+        function handleCardAction(action, outfit, candidate, index) {
+            if (action === 'adjust') {
+                const payload = {
+                    outfit,
+                    candidate,
+                    session: {
+                        scene: session.scene,
+                        weather: session.weather,
+                        user_profile: session.user_profile,
+                        api_base: apiBase,
+                    }
+                };
+                localStorage.setItem(CURRENT_OUTFIT_KEY, JSON.stringify(payload));
+                window.location.href = 'chat.html';
+            } else if (action === 'save') {
+                saveOutfit(outfit, candidate);
+            }
+        }
+
+        function saveOutfit(outfit, candidate) {
+            const saved = JSON.parse(localStorage.getItem('savedOutfits') || '[]');
+            saved.push({
+                outfit,
+                candidate,
+                scene: session.scene,
+                weather: session.weather,
+                savedAt: Date.now()
+            });
+            localStorage.setItem('savedOutfits', JSON.stringify(saved));
+            alert('已保存到本地收藏，可在浏览器 LocalStorage 中查看。');
+        }
+
+        function buildTempAdvice(temp) {
+            if (temp == null) return '根据体感温度增减外套或内搭。';
+            if (temp < 0) return '建议羽绒服 + 保暖内层 + 配饰。';
+            if (temp < 10) return '建议添加毛呢外套或针织开衫。';
+            if (temp < 20) return '轻薄外套或针织即可。';
+            if (temp < 28) return '可选择透气材质，适度防晒。';
+            return '高温天气注意补水与防晒，可选择浅色系。';
+        }
+
+        async function handleRegenerate() {
+            const overlay = document.getElementById('loading-overlay');
+            const text = document.getElementById('loading-text');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            text.textContent = '正在刷新搭配，请稍候...';
+            try {
+                const res = await fetch(`${apiBase}/api/outfit/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(session.request || { scene: session.scene, weather: session.weather, user_profile: session.user_profile, candidate_count: 12 })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.error || '重新生成失败');
+                session.generated = data.data;
+                session.candidates = data.candidates;
+                session.timestamp = Date.now();
+                localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+                renderOverview();
+                renderOutfits();
+            } catch (error) {
+                console.error(error);
+                alert(error.message || '重新生成失败，请稍后再试');
+            } finally {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        function initializeAnimations() {
+            anime.timeline()
+                .add({ targets: '#overview-card', translateY: [20, 0], opacity: [0, 1], duration: 500, easing: 'easeOutQuad' })
+                .add({ targets: '#outfit-container .card', translateY: [24, 0], opacity: [0, 1], duration: 420, delay: anime.stagger(120), easing: 'easeOutQuad' }, '-=300');
+        }
+    </script>
+</body>
+</html>

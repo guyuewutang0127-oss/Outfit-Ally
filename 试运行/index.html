@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outfit Ally - 零门槛本地穿搭顾问</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.7.0/lib/p5.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #FAF9F6 0%, #F5F5F5 100%);
+            min-height: 100vh;
+        }
+        .hero-title {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            background: linear-gradient(135deg, #2D5A27, #FF6B6B);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:active { transform: scale(0.98); }
+        .scene-btn {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .scene-btn.selected {
+            border-color: #2D5A27;
+            background: rgba(45, 90, 39, 0.1);
+        }
+        #p5-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            opacity: 0.25;
+        }
+        .weather-card, .profile-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .chip {
+            border: 1px solid rgba(45, 90, 39, 0.25);
+            border-radius: 9999px;
+            padding: 0.35rem 0.9rem;
+            font-size: 0.75rem;
+            color: #2D5A27;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .chip.active {
+            background: rgba(45, 90, 39, 0.12);
+            border-color: #2D5A27;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+    <div id="p5-container"></div>
+
+    <div class="min-h-screen flex flex-col">
+        <header class="px-6 pt-8 text-center">
+            <div class="mb-4">
+                <h1 class="hero-title text-4xl font-bold mb-2">Outfit Ally</h1>
+                <p class="text-gray-600 text-sm">零门槛 · 端侧运行 · 真实天气驱动</p>
+            </div>
+        </header>
+
+        <main class="px-6 pb-24 space-y-8">
+            <section class="weather-card rounded-2xl p-6 shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-3 h-3" id="location-status-dot"></div>
+                        <span class="text-sm text-gray-600">当前位置</span>
+                    </div>
+                    <button id="refresh-location" class="text-gray-500 hover:text-green-600 flex items-center space-x-1 text-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        <span>重新定位</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <h3 id="city-name" class="text-lg font-semibold text-gray-800">等待定位...</h3>
+                        <p id="weather-desc" class="text-sm text-gray-600">--</p>
+                        <p id="weather-time" class="text-xs text-gray-400 mt-1">--</p>
+                    </div>
+                    <div class="sm:text-right">
+                        <div id="temperature" class="text-4xl font-bold text-gray-800">--°C</div>
+                        <div id="feels-like" class="text-xs text-gray-500 mt-1">体感 --°C</div>
+                        <div id="temperature-advice" class="text-xs text-gray-500 mt-1">--</div>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500 mt-4" id="api-base-display"></p>
+        </section>
+
+            <section>
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 text-center">选择场景</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="commute">
+                        <div class="text-3xl mb-2">💼</div>
+                    <h3 class="font-semibold text-gray-800 mb-1">通勤</h3>
+                        <p class="text-xs text-gray-600">日常上班与差旅</p>
+                    </button>
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="meeting">
+                        <div class="text-3xl mb-2">🤝</div>
+                        <h3 class="font-semibold text-gray-800 mb-1">会议</h3>
+                        <p class="text-xs text-gray-600">正式商务场合</p>
+                </button>
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="date">
+                        <div class="text-3xl mb-2">💕</div>
+                    <h3 class="font-semibold text-gray-800 mb-1">约会</h3>
+                        <p class="text-xs text-gray-600">午后与夜晚约会</p>
+                </button>
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="travel">
+                        <div class="text-3xl mb-2">✈️</div>
+                    <h3 class="font-semibold text-gray-800 mb-1">旅行</h3>
+                        <p class="text-xs text-gray-600">跨城与度假</p>
+                    </button>
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="party">
+                        <div class="text-3xl mb-2">🎉</div>
+                        <h3 class="font-semibold text-gray-800 mb-1">聚会</h3>
+                        <p class="text-xs text-gray-600">派对与庆祝</p>
+                </button>
+                    <button class="scene-btn rounded-2xl p-5 text-center card-hover" data-scene="fitness">
+                        <div class="text-3xl mb-2">🏃‍♀️</div>
+                        <h3 class="font-semibold text-gray-800 mb-1">运动</h3>
+                        <p class="text-xs text-gray-600">健身与户外</p>
+                </button>
+            </div>
+        </section>
+
+            <section class="profile-card rounded-2xl p-6 shadow-lg">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4">个人偏好</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-2" for="gender-select">性别偏好</label>
+                        <select id="gender-select" class="w-full rounded-xl border-gray-200 text-sm focus:border-green-500 focus:ring-green-500">
+                            <option value="未指定">未指定</option>
+                            <option value="女">女</option>
+                            <option value="男">男</option>
+                            <option value="中性">中性/不限</option>
+                        </select>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600 mb-2">风格偏好（最多选择三项）</p>
+                        <div id="style-preference" class="flex flex-wrap gap-2">
+                            <span class="chip" data-value="极简">极简</span>
+                            <span class="chip" data-value="浪漫">浪漫</span>
+                            <span class="chip" data-value="复古">复古</span>
+                            <span class="chip" data-value="活力">活力</span>
+                            <span class="chip" data-value="酷飒">酷飒</span>
+                            <span class="chip" data-value="运动">运动</span>
+                            <span class="chip" data-value="优雅">优雅</span>
+                            <span class="chip" data-value="环保">环保材质</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-2" for="color-preference">颜色偏好（可选，多颜色以空格分隔）</label>
+                        <input id="color-preference" type="text" placeholder="例：烟粉 卡其 象牙白" class="w-full rounded-xl border-gray-200 text-sm focus:border-green-500 focus:ring-green-500 px-3 py-2" />
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-2" for="note-input">补充需求（可选）</label>
+                        <textarea id="note-input" rows="2" placeholder="例如：需要携带电脑、希望加一件可拆外套" class="w-full rounded-xl border-gray-200 text-sm focus:border-green-500 focus:ring-green-500 px-3 py-2"></textarea>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <section class="px-6 pb-16">
+            <button id="generate-btn" class="w-full bg-gradient-to-r from-green-600 to-green-700 text-white font-semibold py-4 rounded-2xl shadow-lg card-hover disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <span id="btn-text">请先完成定位并选择场景</span>
+            </button>
+        </section>
+    </div>
+
+    <div id="loading-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="bg-white rounded-2xl p-8 text-center">
+            <div class="animate-spin w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+            <p class="text-gray-600" id="loading-text">正在生成你的专属穿搭...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = localStorage.getItem('outfitApiBase') || 'http://localhost:8000';
+        const MAX_STYLE_SELECTION = 3;
+
+        let selectedScene = null;
+        let currentCoords = null;
+        let currentLocation = null;
+        let currentWeather = null;
+        let isLocating = false;
+
+        const state = {
+            preferences: new Set(),
+            gender: '未指定',
+            colorPreference: '',
+            note: ''
+        };
+
+        function setup() {
+            const canvas = createCanvas(windowWidth, windowHeight);
+            canvas.parent('p5-container');
+            canvas.id('p5-canvas');
+        }
+
+        function draw() {
+            clear();
+            for (let i = 0; i < 22; i++) {
+                let x = (frameCount * 0.35 + i * 72) % (width + 120) - 60;
+                let y = 120 + Math.sin(frameCount * 0.008 + i) * 48 + i * 26;
+                fill(45, 90, 39, 26);
+                noStroke();
+                ellipse(x, y, 4, 4);
+                if (i > 0) {
+                    let prevX = (frameCount * 0.35 + (i - 1) * 72) % (width + 120) - 60;
+                    let prevY = 120 + Math.sin(frameCount * 0.008 + (i - 1)) * 48 + (i - 1) * 26;
+                    stroke(45, 90, 39, 14);
+                    strokeWeight(1);
+                    line(x, y, prevX, prevY);
+                }
+            }
+        }
+
+        function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('api-base-display').textContent = `后端服务：${API_BASE}`;
+            bindEventListeners();
+            initializeAnimations();
+            requestLocation();
+        });
+
+        function bindEventListeners() {
+            document.querySelectorAll('.scene-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectScene(btn.dataset.scene));
+            });
+            document.getElementById('generate-btn').addEventListener('click', handleGenerateClick);
+            document.getElementById('refresh-location').addEventListener('click', requestLocation);
+            document.getElementById('gender-select').addEventListener('change', (e) => { state.gender = e.target.value; });
+            document.getElementById('color-preference').addEventListener('input', (e) => {
+                state.colorPreference = e.target.value.trim();
+            });
+            document.getElementById('note-input').addEventListener('input', (e) => {
+                state.note = e.target.value.trim();
+            });
+            document.querySelectorAll('#style-preference .chip').forEach(chip => {
+                chip.addEventListener('click', () => toggleStylePreference(chip));
+            });
+        }
+
+        function toggleStylePreference(chip) {
+            const value = chip.dataset.value;
+            if (state.preferences.has(value)) {
+                state.preferences.delete(value);
+                chip.classList.remove('active');
+                return;
+            }
+            if (state.preferences.size >= MAX_STYLE_SELECTION) {
+                const first = state.preferences.values().next().value;
+                state.preferences.delete(first);
+                document.querySelector(`#style-preference .chip[data-value="${first}"]`).classList.remove('active');
+            }
+            state.preferences.add(value);
+            chip.classList.add('active');
+        }
+
+        function selectScene(scene) {
+            selectedScene = scene;
+            document.querySelectorAll('.scene-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelector(`[data-scene="${scene}"]`).classList.add('selected');
+            anime({ targets: `[data-scene="${scene}"]`, scale: [1, 1.05, 1], duration: 280, easing: 'easeOutQuad' });
+            updateGenerateButtonState();
+        }
+
+        function updateGenerateButtonState() {
+            const btn = document.getElementById('generate-btn');
+            const text = document.getElementById('btn-text');
+            if (selectedScene && currentWeather) {
+                btn.disabled = false;
+                text.textContent = '生成专属穿搭';
+            } else {
+                btn.disabled = true;
+                if (!currentWeather) {
+                    text.textContent = '等待定位和天气信息...';
+                } else {
+                    text.textContent = '请先选择场景';
+                }
+            }
+        }
+
+        async function requestLocation() {
+            if (isLocating) return;
+            isLocating = true;
+            setLocationStatus('locating');
+            updateGenerateButtonState();
+
+            if (!navigator.geolocation) {
+                setWeatherError('当前浏览器不支持定位，请手动提供经纬度。');
+                isLocating = false;
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(async position => {
+                const { latitude, longitude } = position.coords;
+                currentCoords = { latitude, longitude };
+                try {
+                    await fetchRealtimeWeather(latitude, longitude);
+                    } catch (error) {
+                    console.error(error);
+                    setWeatherError('无法获取天气信息，请检查后端服务或网络连接。');
+                } finally {
+                    isLocating = false;
+                    updateGenerateButtonState();
+                }
+            }, error => {
+                console.error('定位失败:', error);
+                setWeatherError('定位失败，请检查权限或网络。');
+                isLocating = false;
+                updateGenerateButtonState();
+            }, {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 300000,
+            });
+        }
+
+        function setLocationStatus(status) {
+            const dot = document.getElementById('location-status-dot');
+            if (status === 'ok') {
+                dot.className = 'w-3 h-3 rounded-full bg-green-500 animate-pulse';
+            } else if (status === 'error') {
+                dot.className = 'w-3 h-3 rounded-full bg-red-500 animate-pulse';
+            } else {
+                dot.className = 'w-3 h-3 rounded-full bg-yellow-400 animate-pulse';
+            }
+        }
+
+        function setWeatherError(message) {
+            setLocationStatus('error');
+            document.getElementById('city-name').textContent = '定位/天气不可用';
+            document.getElementById('weather-desc').textContent = message;
+            document.getElementById('weather-time').textContent = '';
+            document.getElementById('temperature').textContent = '--°C';
+            document.getElementById('feels-like').textContent = '';
+            document.getElementById('temperature-advice').textContent = '';
+            currentWeather = null;
+        }
+
+        async function fetchRealtimeWeather(lat, lon) {
+            const search = new URLSearchParams({ lat: lat.toString(), lon: lon.toString() });
+            const [weatherRes, locationRes] = await Promise.all([
+                fetch(`${API_BASE}/api/weather?${search}`),
+                fetch(`${API_BASE}/api/location?${search}`)
+            ]);
+
+            const weatherJson = await weatherRes.json();
+            if (!weatherRes.ok || !weatherJson.success) {
+                throw new Error(weatherJson.error || '天气接口返回错误');
+            }
+            const locationJson = await locationRes.json();
+            if (locationRes.ok && locationJson.success) {
+                currentLocation = locationJson.location;
+            } else {
+                currentLocation = {
+                    name: weatherJson.location?.name || '未知位置',
+                    country: weatherJson.location?.country
+                };
+            }
+            
+            currentWeather = {
+                temperature: weatherJson.weather?.temperature,
+                feels_like: weatherJson.weather?.feels_like,
+                description: weatherJson.weather?.description,
+                humidity: weatherJson.weather?.humidity,
+                wind_speed: weatherJson.wind?.speed,
+                raw: weatherJson,
+            };
+
+            updateWeatherDisplay();
+            setLocationStatus('ok');
+        }
+
+        function updateWeatherDisplay() {
+            if (!currentWeather) return;
+            const city = currentLocation?.name || '当前位置';
+            const country = currentLocation?.country ? ` · ${currentLocation.country}` : '';
+            document.getElementById('city-name').textContent = `${city}${country}`;
+            document.getElementById('weather-desc').textContent = currentWeather.description || '天气未知';
+            document.getElementById('temperature').textContent = `${Math.round(currentWeather.temperature)}°C`;
+            document.getElementById('feels-like').textContent = `体感 ${Math.round(currentWeather.feels_like)}°C · 湿度 ${currentWeather.humidity || '--'}%`;
+            document.getElementById('weather-time').textContent = `数据时间 ${new Date(currentWeather.raw.timestamp || Date.now()).toLocaleTimeString()}`;
+            document.getElementById('temperature-advice').textContent = buildTemperatureAdvice(currentWeather.temperature);
+        }
+
+        function buildTemperatureAdvice(temp) {
+            if (temp == null) return '';
+            if (temp < 0) return '极寒天气，请务必加厚外套与保暖配件';
+            if (temp < 10) return '较冷，建议叠穿保暖层并选择羊毛或羽绒';
+            if (temp < 18) return '偏凉，可选择轻薄外套或针织层次';
+            if (temp < 26) return '温和舒适，可根据场景自由搭配';
+            if (temp < 32) return '偏热，注意选择透气材质并补水';
+            return '高温天气，建议极简搭配并做好防晒';
+        }
+
+        async function handleGenerateClick() {
+            if (!selectedScene || !currentWeather) return;
+            const payload = buildGeneratePayload();
+            const overlay = document.getElementById('loading-overlay');
+            const loadingText = document.getElementById('loading-text');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            loadingText.textContent = '正在向 Qwen 模型请求建议...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/outfit/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || '生成失败');
+                }
+                const session = {
+                    scene: selectedScene,
+                    location: currentLocation,
+                    coords: currentCoords,
+                    weather: currentWeather,
+                    user_profile: buildUserProfile(),
+                    request: payload,
+                    generated: data.data,
+                    candidates: data.candidates,
+                    timestamp: Date.now(),
+                    api_base: API_BASE,
+                };
+                localStorage.setItem('outfitSession', JSON.stringify(session));
+                localStorage.setItem('outfitApiBase', API_BASE);
+                window.location.href = 'results.html';
+            } catch (error) {
+                console.error(error);
+                alert(error.message || '生成失败，请稍后再试');
+            } finally {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        function buildUserProfile() {
+            const prefs = Array.from(state.preferences);
+            const colors = state.colorPreference ? state.colorPreference.split(/\s+/).filter(Boolean) : [];
+            return {
+                gender: state.gender,
+                preferences: prefs,
+                colors: colors,
+                note: state.note,
+            };
+        }
+
+        function buildGeneratePayload() {
+            const profile = buildUserProfile();
+            const payload = {
+                scene: selectedScene,
+                weather: {
+                    temperature: currentWeather.temperature,
+                    feels_like: currentWeather.feels_like,
+                    description: currentWeather.description,
+                    humidity: currentWeather.humidity,
+                    wind_speed: currentWeather.wind_speed,
+                },
+                location: currentLocation,
+                user_profile: profile,
+                preferred_colors: profile.colors,
+                context: profile.note,
+                candidate_count: 12,
+            };
+            if (currentCoords) {
+                payload.coords = currentCoords;
+            }
+            return payload;
+        }
+
+        function initializeAnimations() {
+            anime.timeline()
+                .add({ targets: 'header', translateY: [-40, 0], opacity: [0, 1], duration: 500, easing: 'easeOutQuad' })
+                .add({ targets: '.weather-card', translateY: [20, 0], opacity: [0, 1], duration: 450, easing: 'easeOutQuad' }, '-=320')
+                .add({ targets: '.scene-btn', translateY: [24, 0], opacity: [0, 1], duration: 400, delay: anime.stagger(80), easing: 'easeOutQuad' }, '-=260')
+                .add({ targets: '.profile-card', translateY: [24, 0], opacity: [0, 1], duration: 420, easing: 'easeOutQuad' }, '-=200')
+                .add({ targets: '#generate-btn', translateY: [18, 0], opacity: [0, 1], duration: 380, easing: 'easeOutQuad' }, '-=160');
+        }
+    </script>
+</body>
+</html>
